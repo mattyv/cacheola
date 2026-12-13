@@ -1,0 +1,32 @@
+pinned(evsets cgvwzq/evsets)
+pinned(slice 0xADE1A1DE/Slice-Slice-Baby lib/AssemblyLine)
+pinned(tlsf mattconte/tlsf)
+FetchContent_MakeAvailable(evsets slice tlsf)
+project(research_checks LANGUAGES C)
+add_library(tlsf_check STATIC "${tlsf_SOURCE_DIR}/tlsf.c")
+set(files list_utils.c hist_utils.c micro.c cache.c utils.c algorithms.c evsets_api.c)
+list(TRANSFORM files PREPEND "${evsets_SOURCE_DIR}/")
+add_library(evsets_check SHARED ${files})
+target_compile_options(evsets_check PRIVATE -Wall -Wextra)
+target_link_libraries(evsets_check PRIVATE m)
+target_link_options(evsets_check PRIVATE -Wl,--no-undefined)
+
+# Keep generated configuration out of the pinned checkout.
+set(stage "${CMAKE_CURRENT_BINARY_DIR}/fixture")
+file(COPY "${slice_SOURCE_DIR}/include" DESTINATION "${stage}")
+configure_file("${slice_SOURCE_DIR}/config/config_9850h.h" "${stage}/include/config.h" COPYONLY)
+set(al "${slice_SOURCE_DIR}/lib/AssemblyLine/src")
+file(GLOB assembler CONFIGURE_DEPENDS "${al}/*.c")
+add_library(assemblyline_check STATIC ${assembler})
+target_include_directories(assemblyline_check PUBLIC "${al}")
+file(GLOB sources CONFIGURE_DEPENDS "${slice_SOURCE_DIR}/src/*/*.c")
+add_library(slice_check SHARED ${sources})
+set_target_properties(assemblyline_check PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_include_directories(slice_check PRIVATE "${stage}/include")
+target_compile_options(slice_check PRIVATE -Wall -Wextra)
+target_compile_definitions(slice_check PRIVATE
+  L1D_SIZE=32768 L1D_ASSOCIATIVITY=8 L1_CACHELINE=64
+  L2_SIZE=262144 L2_ASSOCIATIVITY=4 L2_CACHELINE=64
+  LLC_SIZE=12582912 LLC_ASSOCIATIVITY=16 LLC_CACHELINE=64)
+target_link_libraries(slice_check PRIVATE assemblyline_check m pthread)
+target_link_options(slice_check PRIVATE -Wl,--no-undefined)
