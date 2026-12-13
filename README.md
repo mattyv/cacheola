@@ -61,3 +61,5 @@ with all comparisons. Batches smooth individual outliers. Neither a batch
 percentile nor a per-load average estimates application tail latency.
 
 See [source audit](AUDIT.md) and [implementation plan](PLAN.md).
+
+For the current stopping point, test commands and contract proposals, see the [desktop handoff](HANDOFF.md).

@@ -1,3 +1,4 @@
+#include "experiment.hpp"
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -24,11 +25,12 @@ constexpr int page = 4096, line = 64, lines = 4;
 int main(int argc, char **argv) {
   if (argc != 4)
     return 2;
-  const int blocks = std::atoi(argv[1]), samples = std::atoi(argv[2]);
-  const unsigned seed = std::strtoul(argv[3], nullptr, 10);
+  const auto args = parse_args(argv[1], argv[2], argv[3]);
+  if (!args)
+    return 2;
+  const auto [blocks, samples, seed] = *args;
   cpu_set_t mask;
-  if (blocks < 1 || blocks > 256 || samples < 1 || samples > 10000000 ||
-      sysconf(_SC_PAGESIZE) != page ||
+  if (sysconf(_SC_PAGESIZE) != page ||
       sysconf(_SC_LEVEL1_DCACHE_LINESIZE) != line ||
       sched_getaffinity(0, sizeof(mask), &mask) || CPU_COUNT(&mask) != 1)
     return 2;
