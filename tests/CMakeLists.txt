@@ -2,6 +2,7 @@ pinned(fuzztest google/fuzztest)
 pinned(googletest google/googletest)
 pinned(re2 google/re2)
 pinned(abseil-cpp abseil/abseil-cpp)
+set(ANTLR_BUILD_CPP_TESTS OFF CACHE BOOL "Skip ANTLR runtime self-tests" FORCE)
 FetchContent_MakeAvailable(fuzztest)
 # FuzzTest sets C++17 locally. Abseil source_location must use the same ABI
 # as our C++23 tests throughout the test dependency tree.
