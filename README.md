@@ -7,6 +7,9 @@ with a reproducible comparison and source audit. There is no allocator yet.
 [Why four kilobytes can strain a 48 KiB cache](docs/LEARNINGS.md)
 explains the experiment, its results and the questions still open.
 
+For the L2 capacity and cross-core tests, see the
+[Phase 2 reproduction guide](docs/PHASE2.md).
+
 ## Run the baseline
 
 Use Linux x86-64 with 4 KiB pages, 64-byte lines, GCC 14 or compatible C++23

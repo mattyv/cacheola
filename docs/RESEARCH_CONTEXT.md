@@ -1,5 +1,10 @@
 # Research context — 2026-12-14
 
+**Current status.** The [Phase 2 results](LEARNINGS.md#can-another-core-displace-the-data)
+and [tuned-machine handoff](../HANDOFF.md#start-here-on-the-tuned-machine)
+supersede the proposed sequence below. Check measurement disturbance first.
+Keep CAT and snoop-filter mapping deferred.
+
 This supplements README.md, AUDIT.md, PLAN.md and HANDOFF.md. Preserve existing baseline and tests. The project is Cacheola (NAS project alias cachealloc). The immediate objective is experimental qualification, not allocator implementation.
 
 ## Target: current physical laptop

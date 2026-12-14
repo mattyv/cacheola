@@ -39,3 +39,9 @@ add_test(NAME smoke COMMAND bash "${PROJECT_SOURCE_DIR}/smoke.sh" $<TARGET_FILE:
 if(CACHEOLA_TESTS)
   add_subdirectory(tests)
 endif()
+
+add_executable(phase2 phase2.cpp)
+target_compile_features(phase2 PRIVATE cxx_std_23)
+set_target_properties(phase2 PROPERTIES CXX_EXTENSIONS OFF)
+target_compile_options(phase2 PRIVATE -Wall -Wextra -Werror)
+add_test(NAME phase2_selftest COMMAND phase2 --selftest)
