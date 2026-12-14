@@ -4,6 +4,9 @@ Can empirically measured cache conflicts guide C++ object placement well enough
 to improve tail latency over a simple aligned arena? This repository starts
 with a reproducible comparison and source audit. There is no allocator yet.
 
+[Why four kilobytes can strain a 48 KiB cache](docs/LEARNINGS.md)
+explains the experiment, its results and the questions still open.
+
 ## Run the baseline
 
 Use Linux x86-64 with 4 KiB pages, 64-byte lines, GCC 14 or compatible C++23

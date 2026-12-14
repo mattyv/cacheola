@@ -14,7 +14,7 @@ From user-provided Linux diagnostics collected 2026-12-14:
 - Flags include cat_l3, cdp_l3, mba, rdt_a, cqm_llc, cqm_occup_llc, IBS, perfmon_v2, pdpe1gb, constant_tsc, nonstop_tsc, rdtscp.
 - perf_event_paranoid=4. resctrl filesystem supported but directory empty (verify mount). Explicit HugeTLB pool zero; default huge page size 2048 KiB; 1 GiB CPU page support does not guarantee allocation availability.
 - PMU devices include cpu, ibs_op, ibs_fetch; no explicit AMD L3/data-fabric PMU device visible in supplied listing. Do not infer usability from perf list metric names. No direct probe-filter eviction event identified.
-- Ordinary laptop, not isolated or frequency-fixed. No hardware results yet on this target.
+- See the hardware results and revised research priority below. CPUs 0–3 and 12–15 share 16 MiB of L3. CPUs 4–11 and 16–23 share a separate 8 MiB L3.
 
 Collect missing read-only information:
 ```sh
@@ -44,11 +44,11 @@ Research leads to verify against primary sources and actual code:
 - https://github.com/jdmccalpin/Intel_Address_Hash : Intel-specific physical address mapping; investigate on a matching future server only.
 - https://github.com/andreas-abel/nanoBench/tree/master/tools/CacheAnalyzer and https://uops.info/cache.html : prior art for cache geometry, replacement and controlled measurements. Check CPU support and privileged requirements before using; avoid kernel module initially.
 - Existing pinned evsets/Slice-Slice-Baby audit remains authoritative for current integrations. Do not assume Intel slice models or thresholds work on AMD.
-- https://docs.kernel.org/filesystems/resctrl.html#cache-pseudo-locking : CAT allocation masks and pseudo-locking are distinct from permanent hardware locking. Intel demonstrations of zero measured misses are workload/platform-specific. Defer pseudo-locking and CAT experiments unless explicitly needed; user does not want this to dominate initial work.
+- https://docs.kernel.org/filesystems/resctrl.html#cache-pseudo-locking : CAT allocation masks and pseudo-locking are distinct from permanent hardware locking. Intel demonstrations of zero measured misses are workload/platform-specific. See the revised L3 research priority below.
 - AMD EPYC server BIOS controls for periodic directory rinse and probe filter organization are research leads, not established capabilities of this mobile CPU. Do not infer directory geometry or availability from Xeon or EPYC literature.
 - Coherence tracking resources can introduce private-cache invalidations even across unrelated physical addresses on some documented Intel systems. Whether a comparable mechanism causes measurable interference here is open. Cross-core latency or L2 misses alone do not prove probe-filter eviction.
 
-## Immediate implementation task: residency baseline
+## Proposed residency baseline for comparison
 
 Extend current C++23/CMake harness rather than start another project. Read source and tests first. Add a separate benchmark and runner if needed; maintain default offline build. Reuse available code, no new heavy dependencies.
 
@@ -70,4 +70,83 @@ Deliver runnable experiment, unit/property tests for bounds and single-cycle tra
 
 Longer-term design remains: multi-line footprint, pre-commit relocation, stable C++ pointers, rank by likely jitter exposure rather than hotness (deferred). Consider cplusp as optional development/CI proof tool for integer-offset layout validator and mathematical placement core, not hardware model; do not extend cplusp during MVP or weaken contracts to force proofs. No runtime dependency. See https://github.com/mattyv/cplusp and its soundness register.
 
-Status: this is a handoff and experimental specification; no new benchmark has been implemented or executed on the laptop as part of this update.
+## Evidence from the ThinkPad and revised research priority
+
+The immediate question is whether **L3 allocation controls can reduce
+interference when other cores are active**. Investigate that before pursuing
+zero misses through ordinary placement alone. The residency sweep above
+remains a proposed control. No allocator or cache reservation has been tested.
+
+### What the hardware experiment established
+
+On CPU 2 with sibling 14 set aside, 16 chunks of 256 bytes each occupied
+4 KiB of cache lines. Starting each chunk at the same offset on a separate
+page made a shuffled chain of reads about 3.5× slower than packing the chunks
+together. Shifting the offsets by 256 bytes per page removed the slowdown.
+These are fixed test arrangements. None learns an address mapping.
+
+A local experimental build used two named pipes to start and stop Linux
+perf after warm-up and wait for replies. Across three interleaved passes
+of 1,048,576 dependent reads per case, median L2 data requests were 252
+packed, 292 shifted and 1,048,770 same-offset. The empty control recorded
+32. Median L2 data misses were 0, 3, 7 and 10 respectively. All counter
+groups ran at 100%. The extra requests mostly hit in L2. This supports an
+L1 conflict explanation. It tells us nothing yet about cross-core invalidations.
+
+A separate allocation check verified 2,048 KiB of transparent huge page
+backing for one mapping. Explicit HugeTLB and the L2 capacity sweep remain
+untested. See LEARNINGS.md for diagrams, methodology and ranges.
+
+### What the Intel example controls
+
+Linux cache pseudo-locking builds on Cache Allocation Technology, or CAT.
+The documented example gives ordinary work six ways of an eight-way L2
+with mask 0xfc and reserves two ways with mask 0x03. Linux clears the cache,
+temporarily disables hardware prefetching and local interrupts, fills the
+reserved ways from contiguous memory, then restores the previous allocation
+and settings. It also limits deep idle states. Programs can still hit lines
+outside the ways they are allowed to fill.
+
+The published L2 measurement shows 4,097 hits and zero misses. The example
+does not document a BIOS coherence profile or a competing workload stressing
+the snoop filter. No setting in the fill procedure reserves directory entries
+or prevents coherence invalidations. Zero observed misses do not establish
+that the data will survive such pressure.
+
+Ubuntu 7.0.0-48-generic has CONFIG_RESCTRL_FS_PSEUDO_LOCK enabled. Upstream
+Linux 7.0 accepts only selected Intel models for x86 pseudo-locking. Expect
+setup to reject this Ryzen. We checked configuration and source without
+mounting resctrl or changing allocation masks. This CPU advertises CAT for
+L3 only. Direct L3 CAT remains a candidate for a separate experiment.
+
+- https://docs.kernel.org/filesystems/resctrl.html#cache-pseudo-locking
+- https://github.com/torvalds/linux/blob/v7.0/arch/x86/kernel/cpu/resctrl/pseudo_lock.c#L55-L207
+- https://github.com/torvalds/linux/blob/v7.0/fs/resctrl/pseudo_lock.c#L483-L491
+
+### AMD directory tuning and open questions
+
+AMD's 2025 EPYC low-latency guide, Table 3-2, recommends Adaptive Periodic
+Directory Rinse, SMT off, Infinity Fabric P0, Data Fabric and core C-states
+off, prefetchers on and four NUMA domains per socket subject to workload.
+Adaptive varies the rinse rate with activity. Lenovo describes how rinsing
+can invalidate useful data. Probe Filter Organization separately controls
+sharing of tracking storage. Neither option appears among firmware settings
+exposed by this ThinkPad to Ubuntu. The server guidance does not establish
+the mobile processor's behavior. No firmware changes were made.
+
+- https://www.amd.com/content/dam/amd/en/documents/epyc-technical-docs/white-papers/58649_amd-epyc-tg-low-latency.pdf#page=12
+- https://lenovopress.lenovo.com/lp2210-tuning-uefi-settings-5th-gen-amd-epyc-processor-servers
+
+**Questions for further research**
+
+1. Is there model-specific evidence for periodic invalidation or finite
+   probe-filter capacity on family 1Ah model 24h? How could we distinguish
+   the two effects from ordinary replacement on this machine?
+2. Can we demonstrate that a chosen region actually reaches L3 and remains
+   readable after removing its ways from all allocation masks? Identify
+   suitable counters and controls before attempting any system-wide change.
+3. Compare quiet and competing read-only workloads on disjoint memory,
+   with shared versus separate L3 ways. Hold the target core fixed.
+   Vary the competing core and record its type because moving across L3
+   domains also changes from Zen 5 to Zen 5c. Specify what would falsify
+   each explanation and how to restore the original masks.
